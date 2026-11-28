@@ -27,14 +27,12 @@ public class GameManager : MonoBehaviour
 
     [Header("UI")]
     [SerializeField] private GameHUD hud;
+    [SerializeField] private ResultUI resultUI;
 
-    // 現在のゲーム状態
     public GameState State { get; private set; }
 
-    // 選択中のステージ
     public StageData CurrentStage { get; private set; }
 
-    // ゲーム中の数値
     public int Score { get; private set; }
     public int CurrentHP { get; private set; }
     public float CurrentGuard { get; private set; }
@@ -49,7 +47,8 @@ public class GameManager : MonoBehaviour
 
     public bool IsCleared { get; private set; }
 
-    // 他のスクリプトへの通知
+    private bool isLeavingScene;
+
     public event Action<GameState> OnStateChanged;
     public event Action OnStatusChanged;
 
@@ -71,16 +70,16 @@ public class GameManager : MonoBehaviour
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
 
-        // ステージ選択画面からデータを取得
         CurrentStage = GameSession.SelectedStage;
 
-        // Gameシーンから直接実行した場合
         if (CurrentStage == null)
         {
             CurrentStage = defaultStage;
         }
 
-        if (CurrentStage == null || hud == null)
+        if (CurrentStage == null ||
+            hud == null ||
+            resultUI == null)
         {
             Debug.LogError(
                 "GameManagerの設定が不足しています"
@@ -98,7 +97,6 @@ public class GameManager : MonoBehaviour
     private void InitializeGame()
     {
         Score = 0;
-
         CurrentHP = maxHP;
         CurrentGuard = maxGuard;
 
@@ -106,6 +104,7 @@ public class GameManager : MonoBehaviour
         ElapsedTime = 0f;
 
         IsCleared = false;
+        isLeavingScene = false;
 
         ChangeState(GameState.Tutorial);
 
@@ -121,14 +120,13 @@ public class GameManager : MonoBehaviour
         hud.SetAnnouncement("");
         hud.SetTutorialVisible(true);
 
-        // シーンのフェード終了を待つ
+        // シーン遷移の完了を待つ
         while (SceneTransition.Instance != null &&
                SceneTransition.Instance.IsTransitioning)
         {
             yield return null;
         }
 
-        // チュートリアル表示
         yield return new WaitForSecondsRealtime(
             tutorialDuration
         );
@@ -138,14 +136,12 @@ public class GameManager : MonoBehaviour
 
         ChangeState(GameState.Ready);
 
-        // READY表示
         hud.SetAnnouncement("READY");
 
         yield return new WaitForSecondsRealtime(
             readyDuration
         );
 
-        // GO表示
         hud.SetAnnouncement("GO!");
 
         yield return new WaitForSecondsRealtime(
@@ -159,13 +155,11 @@ public class GameManager : MonoBehaviour
 
     private void Update()
     {
-        // プレイ中以外は時間を進めない
-        if (!IsPlaying)
+        if (!IsPlaying || isLeavingScene)
             return;
 
         ElapsedTime += Time.deltaTime;
 
-        // 通常ステージの制限時間
         if (!CurrentStage.isEndless)
         {
             RemainingTime -= Time.deltaTime;
@@ -186,7 +180,10 @@ public class GameManager : MonoBehaviour
         hud.UpdateTimer(this);
     }
 
-    // ポイント獲得
+    // ==========================
+    // スコア
+    // ==========================
+
     public void AddScore(int amount)
     {
         if (!IsPlaying || amount <= 0)
@@ -197,7 +194,10 @@ public class GameManager : MonoBehaviour
         NotifyStatusChanged();
     }
 
-    // プレイヤーがダメージを受ける
+    // ==========================
+    // HP
+    // ==========================
+
     public void TakeDamage(int damage)
     {
         if (!IsPlaying || damage <= 0)
@@ -215,7 +215,6 @@ public class GameManager : MonoBehaviour
         }
     }
 
-    // HP回復
     public void Heal(int amount)
     {
         if (!IsPlaying || amount <= 0)
@@ -228,7 +227,10 @@ public class GameManager : MonoBehaviour
         NotifyStatusChanged();
     }
 
-    // ガードゲージ消費
+    // ==========================
+    // ガードゲージ
+    // ==========================
+
     public void ConsumeGuard(float amount)
     {
         if (!IsPlaying || amount <= 0f)
@@ -241,7 +243,6 @@ public class GameManager : MonoBehaviour
         NotifyStatusChanged();
     }
 
-    // ガードゲージ回復
     public void RecoverGuard(float amount)
     {
         if (!IsPlaying || amount <= 0f)
@@ -254,10 +255,44 @@ public class GameManager : MonoBehaviour
         NotifyStatusChanged();
     }
 
+    // ==========================
+    // ポーズ
+    // ==========================
+
+    public void PauseGame()
+    {
+        if (!IsPlaying || isLeavingScene)
+            return;
+
+        ChangeState(GameState.Paused);
+
+        Time.timeScale = 0f;
+
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+    }
+
+    public void ResumeGame()
+    {
+        if (State != GameState.Paused ||
+            isLeavingScene)
+            return;
+
+        Time.timeScale = 1f;
+
+        ChangeState(GameState.Playing);
+
+        // カーソルのロックは
+        // プレイヤー実装時に追加する
+    }
+
+    // ==========================
     // ゲーム終了
+    // ==========================
+
     public void FinishGame(bool cleared)
     {
-        if (!IsPlaying)
+        if (!IsPlaying || isLeavingScene)
             return;
 
         IsCleared = cleared;
@@ -269,7 +304,6 @@ public class GameManager : MonoBehaviour
 
     private IEnumerator FinishRoutine()
     {
-        // ゲーム世界を停止
         Time.timeScale = 0f;
 
         Cursor.lockState = CursorLockMode.None;
@@ -283,10 +317,68 @@ public class GameManager : MonoBehaviour
 
         hud.SetAnnouncement("");
 
+        hud.SetHUDVisible(false);
+
         ChangeState(GameState.Result);
 
-        hud.ShowResult(this);
+        // 新しいリザルト演出
+        resultUI.ShowResult(this);
     }
+
+    // ==========================
+    // シーン遷移
+    // ==========================
+
+    public void RetryGame()
+    {
+        if (isLeavingScene)
+            return;
+
+        // 現在のステージを維持
+        GameSession.SelectStage(
+            CurrentStage,
+            GameSession.SelectedStageIndex
+        );
+
+        LoadScene("Game");
+    }
+
+    public void BackToStageSelect()
+    {
+        LoadScene("StageSelect");
+    }
+
+    private void LoadScene(string sceneName)
+    {
+        if (isLeavingScene)
+            return;
+
+        if (SceneTransition.Instance != null &&
+            SceneTransition.Instance.IsTransitioning)
+            return;
+
+        isLeavingScene = true;
+
+        // フェード完了まではゲームを停止
+        Time.timeScale = 0f;
+
+        if (SceneTransition.Instance != null)
+        {
+            SceneTransition.Instance.LoadScene(
+                sceneName
+            );
+        }
+        else
+        {
+            Time.timeScale = 1f;
+
+            SceneManager.LoadScene(sceneName);
+        }
+    }
+
+    // ==========================
+    // 状態管理
+    // ==========================
 
     private void ChangeState(GameState newState)
     {
@@ -300,24 +392,9 @@ public class GameManager : MonoBehaviour
         OnStatusChanged?.Invoke();
     }
 
-    // ステージ選択へ戻る
-    public void BackToStageSelect()
-    {
-        Time.timeScale = 1f;
-
-        if (SceneTransition.Instance != null)
-        {
-            SceneTransition.Instance.LoadScene(
-                "StageSelect"
-            );
-        }
-        else
-        {
-            SceneManager.LoadScene("StageSelect");
-        }
-    }
-
-    // ===== 動作確認用 =====
+    // ==========================
+    // 動作確認用
+    // ==========================
 
     public void DebugAddScore()
     {
