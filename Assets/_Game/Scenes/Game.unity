@@ -6887,10 +6887,42 @@ PrefabInstance:
       propertyPath: cameraTransform
       value: 
       objectReference: {fileID: 482014759}
+    - target: {fileID: 3201686911729298565, guid: da8323a7fae6b504ca7c7fda5357c959, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 744eb8c319b270b4dab7b41d2d7785dc, type: 2}
+    - target: {fileID: 3271210514819444205, guid: da8323a7fae6b504ca7c7fda5357c959, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 744eb8c319b270b4dab7b41d2d7785dc, type: 2}
+    - target: {fileID: 3850113947721446262, guid: da8323a7fae6b504ca7c7fda5357c959, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 744eb8c319b270b4dab7b41d2d7785dc, type: 2}
+    - target: {fileID: 4750425701774487090, guid: da8323a7fae6b504ca7c7fda5357c959, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 744eb8c319b270b4dab7b41d2d7785dc, type: 2}
+    - target: {fileID: 5341253731312444448, guid: da8323a7fae6b504ca7c7fda5357c959, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 744eb8c319b270b4dab7b41d2d7785dc, type: 2}
+    - target: {fileID: 5634560083337980559, guid: da8323a7fae6b504ca7c7fda5357c959, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 744eb8c319b270b4dab7b41d2d7785dc, type: 2}
+    - target: {fileID: 7250618554301420199, guid: da8323a7fae6b504ca7c7fda5357c959, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 744eb8c319b270b4dab7b41d2d7785dc, type: 2}
     - target: {fileID: 8100553930859324665, guid: da8323a7fae6b504ca7c7fda5357c959, type: 3}
       propertyPath: m_Name
       value: Player
       objectReference: {fileID: 0}
+    - target: {fileID: 8238328218183485708, guid: da8323a7fae6b504ca7c7fda5357c959, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 744eb8c319b270b4dab7b41d2d7785dc, type: 2}
     - target: {fileID: 8246536226817027156, guid: da8323a7fae6b504ca7c7fda5357c959, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
