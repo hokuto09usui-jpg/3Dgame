@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ad2d8475ca0193d4f911f7c10c5b3265, type: 3}
+  m_Name: BlueSlimeData
+  m_EditorClassIdentifier: Assembly-CSharp::EnemyData
+  enemyName: blue
+  maxHP: 60
+  moveSpeed: 3.5
+  score: 100
+  attackDamage: 10
+  attackInterval: 2
+  attackRange: 1.6
+  healDropRate: 0.05
