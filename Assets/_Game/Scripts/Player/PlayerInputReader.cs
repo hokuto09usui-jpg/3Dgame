@@ -5,6 +5,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 #endif
 
+[DefaultExecutionOrder(-100)]
 public class PlayerInputReader : MonoBehaviour
 {
     public Vector2 MoveInput { get; private set; }
@@ -16,6 +17,11 @@ public class PlayerInputReader : MonoBehaviour
     public bool AttackPressed { get; private set; }
     public bool GuardHeld { get; private set; }
     public bool GuardPressed { get; private set; }
+
+    private void Update()
+    {
+        ReadInput();
+    }
 
     public void ReadInput()
     {
@@ -94,10 +100,8 @@ public class PlayerInputReader : MonoBehaviour
 
 #endif
 
-        // 斜め移動が速くならないようにする
-        MoveInput = Vector2.ClampMagnitude(
-            MoveInput, 1f
-        );
+        MoveInput =
+            Vector2.ClampMagnitude(MoveInput, 1f);
     }
 
     public void ResetInput()

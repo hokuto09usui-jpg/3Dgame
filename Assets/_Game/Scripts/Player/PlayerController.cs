@@ -53,7 +53,7 @@ public class PlayerController : MonoBehaviour
 
     private void Update()
     {
-        input.ReadInput();
+        
 
         // プレイ中以外は操作しない
         if (GameManager.Instance == null ||

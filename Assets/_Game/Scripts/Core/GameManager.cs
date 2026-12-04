@@ -52,6 +52,8 @@ public class GameManager : MonoBehaviour
     public event Action<GameState> OnStateChanged;
     public event Action OnStatusChanged;
 
+    private float defaultFixedDeltaTime;
+
     private void Awake()
     {
         if (Instance != null && Instance != this)
@@ -61,6 +63,8 @@ public class GameManager : MonoBehaviour
         }
 
         Instance = this;
+
+        defaultFixedDeltaTime = Time.fixedDeltaTime;
     }
 
     private void Start()
@@ -359,6 +363,8 @@ public class GameManager : MonoBehaviour
 
         isLeavingScene = true;
 
+        Time.fixedDeltaTime = defaultFixedDeltaTime;
+
         // フェード完了まではゲームを停止
         Time.timeScale = 0f;
 
@@ -422,6 +428,8 @@ public class GameManager : MonoBehaviour
     {
         if (Instance == this)
         {
+            Time.fixedDeltaTime = defaultFixedDeltaTime;
+
             Instance = null;
         }
     }

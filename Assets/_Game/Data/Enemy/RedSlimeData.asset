@@ -16,7 +16,7 @@ MonoBehaviour:
   maxHP: 30
   moveSpeed: 3.5
   score: 100
-  attackDamage: 10
+  attackDamage: 1
   attackInterval: 2
   attackRange: 1.6
   healDropRate: 0.05

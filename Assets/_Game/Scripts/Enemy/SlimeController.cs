@@ -43,6 +43,9 @@ public class SlimeController : MonoBehaviour
     public bool IsDead { get; private set; }
     public bool IsMoving { get; private set; }
 
+    public bool IsAttacking { get; private set; }
+    public Transform Target => target;
+
     public event Action<SlimeController> OnDefeated;
 
     private void Awake()
@@ -80,6 +83,8 @@ public class SlimeController : MonoBehaviour
 
         controller.enabled = true;
 
+        IsAttacking = false;
+
         if (animator != null)
         {
             animator.Rebind();
@@ -100,6 +105,10 @@ public class SlimeController : MonoBehaviour
             return;
 
         if (target == null)
+            return;
+
+        // 攻撃中は移動しない
+        if (IsAttacking)
             return;
 
         MoveToPlayer();
@@ -328,6 +337,21 @@ public class SlimeController : MonoBehaviour
         if (hpBar != null)
         {
             hpBar.SetHP(CurrentHP, MaxHP);
+        }
+    }
+
+    public void SetAttacking(bool attacking)
+    {
+        IsAttacking = attacking;
+
+        if (attacking)
+        {
+            IsMoving = false;
+
+            if (animator != null)
+            {
+                animator.SetFloat(SpeedHash, 0f);
+            }
         }
     }
 }

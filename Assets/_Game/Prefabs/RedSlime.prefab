@@ -222,6 +222,7 @@ GameObject:
   - component: {fileID: 3078029827408392669}
   - component: {fileID: 5393919382076340328}
   - component: {fileID: 1961479343812426929}
+  - component: {fileID: 5948033413090200808}
   m_Layer: 8
   m_Name: RedSlime
   m_TagString: Untagged
@@ -293,6 +294,23 @@ MonoBehaviour:
     m_Bits: 256
   separationRadius: 1.1
   separationStrength: 2
+--- !u!114 &5948033413090200808
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4786715349999783885}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1adcbf8dfdad0024d86d01caa2ac3c89, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EnemyCombat
+  animator: {fileID: 3069620984600165824}
+  attackHitDelay: 0.5
+  attackDuration: 1
+  initialCooldown: 0.5
+  verticalTolerance: 1.5
 --- !u!1 &5259995606486834731
 GameObject:
   m_ObjectHideFlags: 0
