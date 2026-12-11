@@ -1,5 +1,6 @@
 
 using System;
+using System.Collections;
 using UnityEngine;
 
 [RequireComponent(typeof(CharacterController))]
@@ -14,47 +15,61 @@ public class SlimeController : MonoBehaviour
     [SerializeField] private float rotationSpeed = 10f;
     [SerializeField] private float gravity = -25f;
 
-    [Header("敵同士の分離")]
+    [Header("重なり防止")]
     [SerializeField] private LayerMask enemyLayer;
     [SerializeField] private float separationRadius = 1.1f;
     [SerializeField] private float separationStrength = 2f;
 
+    [Header("被ダメージ・撃破演出")]
+    [SerializeField] private float hitStunDuration = 0.25f;
+    [SerializeField] private float deathDuration = 1f;
+
     private CharacterController controller;
+
     private Transform target;
     private Transform arenaCenter;
 
     private float arenaRadius;
     private float verticalVelocity;
+    private float hitStunTimer;
 
     private bool initialized;
 
-    // 毎フレームの配列生成を防ぐ
     private readonly Collider[] nearbyEnemies =
         new Collider[16];
 
     private static readonly int SpeedHash =
         Animator.StringToHash("Speed");
 
+    private static readonly int GetHitHash =
+        Animator.StringToHash("GetHit");
+
+    private static readonly int DieHash =
+        Animator.StringToHash("Die");
+
     public EnemyData Data => enemyData;
+    public Transform Target => target;
 
     public int MaxHP { get; private set; }
     public int CurrentHP { get; private set; }
 
     public bool IsDead { get; private set; }
     public bool IsMoving { get; private set; }
-
     public bool IsAttacking { get; private set; }
-    public Transform Target => target;
 
+    public bool IsHitStunned => hitStunTimer > 0f;
+
+    // HPが0になった瞬間
     public event Action<SlimeController> OnDefeated;
+
+    // 撃破アニメーション終了時
+    public event Action<SlimeController> OnDeathFinished;
 
     private void Awake()
     {
-        controller =
-            GetComponent<CharacterController>();
+        controller = GetComponent<CharacterController>();
     }
 
-    // 出現時に呼び出す
     public void Initialize(
         Transform player,
         Transform center,
@@ -62,6 +77,8 @@ public class SlimeController : MonoBehaviour
         float hpMultiplier
     )
     {
+        StopAllCoroutines();
+
         target = player;
         arenaCenter = center;
         arenaRadius = radius;
@@ -77,13 +94,14 @@ public class SlimeController : MonoBehaviour
 
         IsDead = false;
         IsMoving = false;
+        IsAttacking = false;
+
+        hitStunTimer = 0f;
         verticalVelocity = 0f;
 
         initialized = true;
 
         controller.enabled = true;
-
-        IsAttacking = false;
 
         if (animator != null)
         {
@@ -107,12 +125,21 @@ public class SlimeController : MonoBehaviour
         if (target == null)
             return;
 
-        // 攻撃中は移動しない
+        if (hitStunTimer > 0f)
+        {
+            hitStunTimer -= Time.deltaTime;
+            return;
+        }
+
         if (IsAttacking)
             return;
 
         MoveToPlayer();
     }
+
+    // ========================================
+    // プレイヤー追従
+    // ========================================
 
     private void MoveToPlayer()
     {
@@ -127,26 +154,19 @@ public class SlimeController : MonoBehaviour
 
         Vector3 moveDirection = Vector3.zero;
 
-        // プレイヤーの近くまで移動
         if (distance > enemyData.attackRange)
         {
             moveDirection = direction.normalized;
         }
 
-        // 他の敵との重なりを防止
-        Vector3 separation =
-            CalculateSeparation();
+        Vector3 separation = CalculateSeparation();
 
-        Vector3 velocity =
+        Vector3 velocity = Vector3.ClampMagnitude(
             moveDirection * enemyData.moveSpeed +
-            separation * separationStrength;
-
-        velocity = Vector3.ClampMagnitude(
-            velocity,
+            separation * separationStrength,
             enemyData.moveSpeed
         );
 
-        // プレイヤーの方向を向く
         if (direction.sqrMagnitude > 0.01f)
         {
             Quaternion targetRotation =
@@ -161,7 +181,6 @@ public class SlimeController : MonoBehaviour
             );
         }
 
-        // 重力
         if (controller.isGrounded &&
             verticalVelocity < 0f)
         {
@@ -170,13 +189,11 @@ public class SlimeController : MonoBehaviour
 
         verticalVelocity += gravity * deltaTime;
 
-        Vector3 movement =
-            velocity * deltaTime;
+        Vector3 movement = LimitArenaMovement(
+            velocity * deltaTime
+        );
 
-        movement = LimitArenaMovement(movement);
-
-        movement.y =
-            verticalVelocity * deltaTime;
+        movement.y = verticalVelocity * deltaTime;
 
         Vector3 previousPosition =
             transform.position;
@@ -190,7 +207,6 @@ public class SlimeController : MonoBehaviour
             verticalVelocity = -2f;
         }
 
-        // 実際に移動した距離から判定
         Vector3 actualMovement =
             transform.position - previousPosition;
 
@@ -246,12 +262,12 @@ public class SlimeController : MonoBehaviour
             float strength =
                 1f - distance / separationRadius;
 
-            separation +=
-                away.normalized * strength;
+            separation += away.normalized * strength;
         }
 
         return Vector3.ClampMagnitude(
-            separation, 1f
+            separation,
+            1f
         );
     }
 
@@ -266,37 +282,52 @@ public class SlimeController : MonoBehaviour
         Vector3 nextPosition =
             transform.position + movement;
 
-        Vector3 offset =
-            nextPosition - center;
+        Vector3 offset = nextPosition - center;
 
         offset.y = 0f;
 
         if (offset.magnitude > arenaRadius)
         {
-            offset =
-                offset.normalized * arenaRadius;
+            offset = offset.normalized * arenaRadius;
 
-            Vector3 limitedPosition =
-                center + offset;
+            Vector3 limitedPosition = center + offset;
 
             movement.x =
-                limitedPosition.x -
-                transform.position.x;
+                limitedPosition.x - transform.position.x;
 
             movement.z =
-                limitedPosition.z -
-                transform.position.z;
+                limitedPosition.z - transform.position.z;
         }
 
         return movement;
     }
 
-    // ダメージを受ける
+    // ========================================
+    // 攻撃状態
+    // ========================================
+
+    public void SetAttacking(bool attacking)
+    {
+        IsAttacking = attacking;
+
+        if (attacking)
+        {
+            IsMoving = false;
+
+            if (animator != null)
+            {
+                animator.SetFloat(SpeedHash, 0f);
+            }
+        }
+    }
+
+    // ========================================
+    // ダメージ受付
+    // ========================================
+
     public void TakeDamage(int damage)
     {
-        if (!initialized ||
-            IsDead ||
-            damage <= 0)
+        if (!initialized || IsDead || damage <= 0)
             return;
 
         if (GameManager.Instance == null ||
@@ -314,7 +345,38 @@ public class SlimeController : MonoBehaviour
         {
             Die();
         }
+        else
+        {
+            PlayHitAnimation();
+        }
     }
+
+    private void PlayHitAnimation()
+    {
+        IsMoving = false;
+
+        hitStunTimer = hitStunDuration;
+
+        EnemyCombat combat =
+            GetComponent<EnemyCombat>();
+
+        if (combat != null)
+        {
+            combat.CancelAttack();
+        }
+
+        if (animator != null)
+        {
+            animator.SetFloat(SpeedHash, 0f);
+
+            animator.ResetTrigger(GetHitHash);
+            animator.SetTrigger(GetHitHash);
+        }
+    }
+
+    // ========================================
+    // 撃破処理
+    // ========================================
 
     private void Die()
     {
@@ -323,13 +385,47 @@ public class SlimeController : MonoBehaviour
 
         IsDead = true;
         IsMoving = false;
+        IsAttacking = false;
 
+        EnemyCombat combat =
+            GetComponent<EnemyCombat>();
+
+        if (combat != null)
+        {
+            combat.CancelAttack();
+        }
+
+        // 撃破された敵との衝突を無効化
+        controller.enabled = false;
+
+        if (animator != null)
+        {
+            animator.SetFloat(SpeedHash, 0f);
+
+            animator.ResetTrigger(GetHitHash);
+            animator.ResetTrigger("Attack");
+
+            animator.SetTrigger(DieHash);
+        }
+
+        // スコアは撃破した瞬間に加算
         GameManager.Instance.AddScore(
             enemyData.score
         );
 
-        // EnemySpawnerへ撃破を通知
         OnDefeated?.Invoke(this);
+
+        StartCoroutine(DeathRoutine());
+    }
+
+    private IEnumerator DeathRoutine()
+    {
+        yield return new WaitForSeconds(
+            Mathf.Max(0.1f, deathDuration)
+        );
+
+        // 撃破アニメーション終了
+        OnDeathFinished?.Invoke(this);
     }
 
     private void UpdateHPBar()
@@ -337,21 +433,6 @@ public class SlimeController : MonoBehaviour
         if (hpBar != null)
         {
             hpBar.SetHP(CurrentHP, MaxHP);
-        }
-    }
-
-    public void SetAttacking(bool attacking)
-    {
-        IsAttacking = attacking;
-
-        if (attacking)
-        {
-            IsMoving = false;
-
-            if (animator != null)
-            {
-                animator.SetFloat(SpeedHash, 0f);
-            }
         }
     }
 }

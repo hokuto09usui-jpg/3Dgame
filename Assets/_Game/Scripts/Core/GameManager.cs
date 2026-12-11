@@ -29,6 +29,10 @@ public class GameManager : MonoBehaviour
     [SerializeField] private GameHUD hud;
     [SerializeField] private ResultUI resultUI;
 
+    [Header("死亡演出")]
+    [SerializeField]
+    private float playerDeathDuration = 1.5f;
+
     public GameState State { get; private set; }
 
     public StageData CurrentStage { get; private set; }
@@ -308,10 +312,23 @@ public class GameManager : MonoBehaviour
 
     private IEnumerator FinishRoutine()
     {
-        Time.timeScale = 0f;
-
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
+
+        Time.fixedDeltaTime = defaultFixedDeltaTime;
+
+        // HP0の場合は死亡アニメーションを再生
+        if (CurrentHP <= 0)
+        {
+            Time.timeScale = 1f;
+
+            yield return new WaitForSecondsRealtime(
+                playerDeathDuration
+            );
+        }
+
+        // ゲーム停止
+        Time.timeScale = 0f;
 
         hud.SetAnnouncement("FINISH!");
 
@@ -320,12 +337,10 @@ public class GameManager : MonoBehaviour
         );
 
         hud.SetAnnouncement("");
-
         hud.SetHUDVisible(false);
 
         ChangeState(GameState.Result);
 
-        // 新しいリザルト演出
         resultUI.ShowResult(this);
     }
 

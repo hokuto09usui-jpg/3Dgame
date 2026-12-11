@@ -1,4 +1,4 @@
-
+ 
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -27,6 +27,15 @@ public class PlayerCombat : MonoBehaviour
     [SerializeField] private float attackHitDelay = 0.25f;
     [SerializeField] private float attackDuration = 0.6f;
 
+    [Header("通常攻撃2")]
+    [SerializeField] private int attack2Damage = 20;
+    [SerializeField] private float attack2Range = 2.5f;
+    [Range(0f, 360f)]
+    [SerializeField] private float attack2Angle = 120f;
+    [SerializeField] private float attack2HitDelay = 0.3f;
+    [SerializeField] private float attack2Duration = 0.7f;
+    [SerializeField] private float comboResetTime = 1f;
+
     [Header("ガード設定")]
     [Range(0f, 360f)]
     [SerializeField] private float guardAngle = 180f;
@@ -40,15 +49,15 @@ public class PlayerCombat : MonoBehaviour
     [SerializeField] private int counterDamage = 30;
     [SerializeField] private float counterRange = 2.5f;
     [SerializeField] private float guardHitDuration = 0.2f;
-    [SerializeField] private float counterHitDelay = 0.25f;
-    [SerializeField] private float counterDuration = 0.7f;
+    [SerializeField] private float counterHitDelay = 0.3f;
+    [SerializeField] private float counterDuration = 0.8f;
 
     [Header("ジャストガード")]
     [SerializeField] private float justGuardWindow = 0.15f;
     [SerializeField] private int justCounterDamage = 60;
-    [SerializeField] private float justCounterRange = 3f;
-    [SerializeField] private float justCounterHitDelay = 0.3f;
-    [SerializeField] private float justCounterDuration = 0.9f;
+    [SerializeField] private float justCounterRange = 4f;
+    [SerializeField] private float justCounterHitDelay = 0.5f;
+    [SerializeField] private float justCounterDuration = 1.2f;
 
     [Header("スロー演出")]
     [Range(0.01f, 1f)]
@@ -74,6 +83,10 @@ public class PlayerCombat : MonoBehaviour
 
     private float originalFixedDeltaTime;
     private bool guardPressConsumed;
+    private bool attackQueued;
+    private bool nextAttackIsSecond;
+    private float comboIdleTime;
+    private static readonly int Attack2Hash = Animator.StringToHash("Attack2");
 
     private readonly Collider[] hitBuffer =
         new Collider[128];
@@ -95,6 +108,12 @@ public class PlayerCombat : MonoBehaviour
 
     private static readonly int JustCounterHash =
         Animator.StringToHash("JustCounter");
+    
+    private static readonly int GetHitHash =
+        Animator.StringToHash("GetHit");
+
+    private static readonly int DieHash =
+        Animator.StringToHash("Die");
 
     public bool IsAttacking { get; private set; }
 
@@ -149,6 +168,20 @@ public class PlayerCombat : MonoBehaviour
         {
             guardPressConsumed = false;
         }
+
+        // 攻撃していない時間で交互攻撃をリセット
+        if (!IsAttacking)
+        {
+            comboIdleTime += Time.deltaTime;
+            if (comboIdleTime >= comboResetTime)
+                nextAttackIsSecond = false;
+        }
+
+        // 攻撃中は次の入力を1回分予約
+        if (IsAttacking && input.AttackPressed && !input.GuardHeld)
+            attackQueued = true;
+        if (input.GuardHeld)
+            attackQueued = false;
 
         // 攻撃・反撃中
         if (IsAttacking || isCountering)
@@ -213,48 +246,44 @@ public class PlayerCombat : MonoBehaviour
     private IEnumerator AttackRoutine()
     {
         IsAttacking = true;
-
         player.SetMovementLocked(true);
 
-        if (animator != null)
+        do
         {
-            animator.SetTrigger(AttackHash);
+            attackQueued = false;
+            bool second = nextAttackIsSecond;
+            nextAttackIsSecond = !second;
+            comboIdleTime = 0f;
+
+            if (animator != null)
+            {
+                animator.ResetTrigger(AttackHash);
+                animator.ResetTrigger(Attack2Hash);
+                animator.CrossFadeInFixedTime(second ? "Attack2" : "Attack", 0.05f, 0, 0f);
+            }
+
+            float duration = Mathf.Max(0.1f, second ? attack2Duration : attackDuration);
+            float hitDelay = Mathf.Clamp(second ? attack2HitDelay : attackHitDelay, 0f, duration);
+            yield return new WaitForSeconds(hitDelay);
+
+            if (GameManager.Instance != null && GameManager.Instance.IsPlaying)
+            {
+                DealDamage(second ? attack2Damage : attackDamage,
+                    second ? attack2Range : attackRange,
+                    second ? attack2Angle : attackAngle);
+            }
+
+            yield return new WaitForSeconds(duration - hitDelay);
         }
+        while (attackQueued && !input.GuardHeld && player.IsGrounded &&
+               GameManager.Instance != null && GameManager.Instance.IsPlaying);
 
-        float duration = Mathf.Max(
-            0.1f,
-            attackDuration
-        );
-
-        float hitDelay = Mathf.Clamp(
-            attackHitDelay,
-            0f,
-            duration
-        );
-
-        yield return new WaitForSeconds(hitDelay);
-
-        if (GameManager.Instance != null &&
-            GameManager.Instance.IsPlaying)
-        {
-            DealDamage(
-                attackDamage,
-                attackRange,
-                attackAngle
-            );
-        }
-
-        yield return new WaitForSeconds(
-            duration - hitDelay
-        );
-
+        attackQueued = false;
+        comboIdleTime = 0f;
         IsAttacking = false;
-
         player.SetMovementLocked(false);
-
         combatRoutine = null;
     }
-
     private void DealDamage(
         int damage,
         float range,
@@ -285,7 +314,7 @@ public class PlayerCombat : MonoBehaviour
             SlimeController enemy =
                 hit.GetComponentInParent<SlimeController>();
 
-            if (enemy == null || enemy.IsDead)
+            if (enemy == null || enemy.IsDead || !enemy.gameObject.activeInHierarchy)
                 continue;
 
             if (hitEnemies.Contains(enemy))
@@ -522,6 +551,33 @@ public class PlayerCombat : MonoBehaviour
         }
 
         manager.TakeDamage(damage);
+
+        if (manager.CurrentHP <= 0)
+        {
+            ResetCombat();
+
+            if (animator != null)
+            {
+                animator.ResetTrigger(GetHitHash);
+                animator.SetTrigger(DieHash);
+            }
+
+            return;
+        }
+
+        // 攻撃やガード中はアニメーションを
+        // 中断しない
+        if (!IsAttacking &&
+            !isCountering &&
+            !isGuarding)
+        {
+            if (animator != null)
+            {
+                animator.SetTrigger(GetHitHash);
+            }
+        }
+
+        
     }
 
     // ========================================
@@ -601,9 +657,14 @@ public class PlayerCombat : MonoBehaviour
         GameManager manager = GameManager.Instance;
 
         if (manager != null &&
-            manager.IsPlaying &&
-            IsCounterTargetValid())
+            manager.IsPlaying)
         {
+            if (isJust)
+            {
+                DealDamage(damage, range, 360f);
+            }
+            else if (IsCounterTargetValid())
+            {
             Vector3 offset =
                 counterTarget.transform.position -
                 transform.position;
@@ -613,6 +674,7 @@ public class PlayerCombat : MonoBehaviour
             if (offset.magnitude <= range)
             {
                 counterTarget.TakeDamage(damage);
+            }
             }
         }
 
@@ -801,6 +863,9 @@ public class PlayerCombat : MonoBehaviour
 
         ClearCounterTarget();
 
+        attackQueued = false;
+        nextAttackIsSecond = false;
+        comboIdleTime = 0f;
         IsAttacking = false;
         isGuarding = false;
         isCountering = false;
@@ -814,6 +879,7 @@ public class PlayerCombat : MonoBehaviour
             animator.SetBool(GuardHash, false);
 
             animator.ResetTrigger(AttackHash);
+            animator.ResetTrigger(Attack2Hash);
             animator.ResetTrigger(GuardHitHash);
             animator.ResetTrigger(CounterHash);
             animator.ResetTrigger(JustCounterHash);
@@ -914,3 +980,15 @@ public class PlayerCombat : MonoBehaviour
         Gizmos.DrawLine(center, previous);
     }
 }
+
+
+
+
+
+
+
+
+
+
+
+

@@ -51,7 +51,7 @@ public class EnemyCombat : MonoBehaviour
         if (slime.IsDead || slime.Target == null)
             return;
 
-        if (slime.IsAttacking)
+        if (slime.IsAttacking || slime.IsHitStunned)
             return;
 
         // 攻撃間隔の計算
@@ -185,5 +185,26 @@ public class EnemyCombat : MonoBehaviour
         {
             slime.SetAttacking(false);
         }
+    }
+
+    public void CancelAttack()
+    {
+        if (attackRoutine != null)
+        {
+            StopCoroutine(attackRoutine);
+            attackRoutine = null;
+        }
+
+        if (slime != null)
+        {
+            slime.SetAttacking(false);
+        }
+
+        if (animator != null)
+        {
+            animator.ResetTrigger(AttackHash);
+        }
+
+        cooldown = 0.5f;
     }
 }

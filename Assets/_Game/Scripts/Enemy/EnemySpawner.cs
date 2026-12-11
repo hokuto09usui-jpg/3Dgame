@@ -8,6 +8,7 @@ public class EnemySpawner : MonoBehaviour
     [Header("参照")]
     [SerializeField] private Transform player;
     [SerializeField] private Transform arenaCenter;
+    [SerializeField] private HealItemSpawner healItemSpawner;
 
     [Header("出現範囲")]
     [SerializeField] private float minSpawnRadius = 11f;
@@ -15,23 +16,26 @@ public class EnemySpawner : MonoBehaviour
     [SerializeField] private float minPlayerDistance = 6f;
     [SerializeField] private float arenaRadius = 14.3f;
 
-    [Header("出現位置設定")]
+    [Header("出現判定")]
     [SerializeField] private float spawnHeight = 0.3f;
     [SerializeField] private float spawnCheckRadius = 0.6f;
     [SerializeField] private LayerMask enemyLayer;
 
-    [Header("デバッグ")]
+    [Header("確認用")]
     [SerializeField] private int activeEnemyCount;
     [SerializeField] private float currentHPMultiplier = 1f;
 
     private EnemyPool pool;
+
     private float spawnTimer;
 
     private readonly HashSet<SlimeController> activeEnemies =
         new HashSet<SlimeController>();
 
-    public int ActiveEnemyCount =>
-        activeEnemies.Count;
+    private readonly HashSet<SlimeController> dyingEnemies =
+        new HashSet<SlimeController>();
+
+    public int ActiveEnemyCount => activeEnemies.Count;
 
     private void Awake()
     {
@@ -40,16 +44,14 @@ public class EnemySpawner : MonoBehaviour
 
     private void Update()
     {
-        GameManager manager =
-            GameManager.Instance;
+        GameManager manager = GameManager.Instance;
 
         if (manager == null ||
             !manager.IsPlaying ||
             player == null)
             return;
 
-        StageData stage =
-            manager.CurrentStage;
+        StageData stage = manager.CurrentStage;
 
         if (stage == null)
             return;
@@ -57,8 +59,8 @@ public class EnemySpawner : MonoBehaviour
         currentHPMultiplier =
             CalculateHPMultiplier(stage);
 
-        // 最大出現数に達している
-        if (activeEnemies.Count >= stage.maxEnemies)
+        if (activeEnemies.Count +
+            dyingEnemies.Count >= stage.maxEnemies)
         {
             spawnTimer = 0f;
             return;
@@ -81,15 +83,16 @@ public class EnemySpawner : MonoBehaviour
 
     private void SpawnEnemy(StageData stage)
     {
-        // 出現位置を探す
         if (!TryGetSpawnPosition(
-            out Vector3 position
-        ))
+            out Vector3 position))
             return;
 
-        // アオスラの出現確率
         bool isBlue =
-            Random.value < stage.blueSlimeRate;
+            stage.blueSlimeRate >= 1f ||
+            (
+                stage.blueSlimeRate > 0f &&
+                Random.value < stage.blueSlimeRate
+            );
 
         SlimeController enemy = pool.Get(
             isBlue,
@@ -106,10 +109,11 @@ public class EnemySpawner : MonoBehaviour
 
         enemy.OnDefeated += HandleEnemyDefeated;
 
+        enemy.OnDeathFinished += HandleDeathFinished;
+
         activeEnemies.Add(enemy);
 
-        activeEnemyCount =
-            activeEnemies.Count;
+        activeEnemyCount = activeEnemies.Count;
     }
 
     private bool TryGetSpawnPosition(
@@ -120,11 +124,12 @@ public class EnemySpawner : MonoBehaviour
             ? arenaCenter.position
             : Vector3.zero;
 
-        // 最大20回、出現位置を探す
         for (int i = 0; i < 20; i++)
         {
-            float angle =
-                Random.Range(0f, Mathf.PI * 2f);
+            float angle = Random.Range(
+                0f,
+                Mathf.PI * 2f
+            );
 
             float radius = Mathf.Sqrt(
                 Random.Range(
@@ -133,8 +138,8 @@ public class EnemySpawner : MonoBehaviour
                 )
             );
 
-            Vector3 candidate =
-                center + new Vector3(
+            Vector3 candidate = center +
+                new Vector3(
                     Mathf.Cos(angle) * radius,
                     spawnHeight,
                     Mathf.Sin(angle) * radius
@@ -145,12 +150,10 @@ public class EnemySpawner : MonoBehaviour
 
             playerOffset.y = 0f;
 
-            // プレイヤーに近すぎる
             if (playerOffset.sqrMagnitude <
                 minPlayerDistance * minPlayerDistance)
                 continue;
 
-            // 他の敵と重なる場所を避ける
             if (Physics.CheckSphere(
                 candidate + Vector3.up * 0.5f,
                 spawnCheckRadius,
@@ -190,6 +193,10 @@ public class EnemySpawner : MonoBehaviour
             increaseCount * stage.hpIncreaseRate;
     }
 
+    // ========================================
+    // HP0になった瞬間
+    // ========================================
+
     private void HandleEnemyDefeated(
         SlimeController enemy
     )
@@ -198,13 +205,56 @@ public class EnemySpawner : MonoBehaviour
 
         activeEnemies.Remove(enemy);
 
-        activeEnemyCount =
-            activeEnemies.Count;
+        dyingEnemies.Add(enemy);
+
+        activeEnemyCount = activeEnemies.Count;
+
+        // 回復アイテムの抽選
+        if (healItemSpawner != null)
+        {
+            healItemSpawner.TrySpawn(
+                enemy.transform.position,
+                enemy.Data.healDropRate
+            );
+        }
+    }
+
+    // ========================================
+    // 撃破アニメーション終了時
+    // ========================================
+
+    private void HandleDeathFinished(
+        SlimeController enemy
+    )
+    {
+        enemy.OnDeathFinished -= HandleDeathFinished;
+
+        dyingEnemies.Remove(enemy);
 
         pool.Return(enemy);
     }
 
-    // Sceneビューで出現範囲を表示
+    private void OnDestroy()
+    {
+        foreach (SlimeController enemy in activeEnemies)
+        {
+            if (enemy == null)
+                continue;
+
+            enemy.OnDefeated -= HandleEnemyDefeated;
+
+            enemy.OnDeathFinished -= HandleDeathFinished;
+        }
+
+        foreach (SlimeController enemy in dyingEnemies)
+        {
+            if (enemy == null)
+                continue;
+
+            enemy.OnDeathFinished -= HandleDeathFinished;
+        }
+    }
+
     private void OnDrawGizmosSelected()
     {
         Vector3 center = arenaCenter != null
@@ -244,8 +294,8 @@ public class EnemySpawner : MonoBehaviour
             float angle =
                 i * Mathf.PI * 2f / segments;
 
-            Vector3 next =
-                center + new Vector3(
+            Vector3 next = center +
+                new Vector3(
                     Mathf.Cos(angle) * radius,
                     0f,
                     Mathf.Sin(angle) * radius
