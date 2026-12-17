@@ -11,7 +11,8 @@ public class PlayerInputReader : MonoBehaviour
     public Vector2 MoveInput { get; private set; }
     public Vector2 LookInput { get; private set; }
 
-    public bool SprintHeld { get; private set; }
+    public bool DodgePressed { get; private set; }
+    public bool DodgeHeld { get; private set; }
     public bool JumpPressed { get; private set; }
 
     public bool AttackPressed { get; private set; }
@@ -48,9 +49,8 @@ public class PlayerInputReader : MonoBehaviour
 
             MoveInput = new Vector2(x, y);
 
-            SprintHeld =
-                keyboard.leftShiftKey.isPressed ||
-                keyboard.rightShiftKey.isPressed;
+            GuardHeld = keyboard.eKey.isPressed;
+            GuardPressed = keyboard.eKey.wasPressedThisFrame;
 
             JumpPressed =
                 keyboard.spaceKey.wasPressedThisFrame;
@@ -63,10 +63,8 @@ public class PlayerInputReader : MonoBehaviour
             AttackPressed =
                 mouse.leftButton.wasPressedThisFrame;
 
-            GuardHeld =
-                mouse.rightButton.isPressed;
-
-            GuardPressed =
+            DodgeHeld = mouse.rightButton.isPressed;
+            DodgePressed =
                 mouse.rightButton.wasPressedThisFrame;
         }
 
@@ -82,9 +80,8 @@ public class PlayerInputReader : MonoBehaviour
             Input.GetAxisRaw("Mouse Y")
         ) * 10f;
 
-        SprintHeld =
-            Input.GetKey(KeyCode.LeftShift) ||
-            Input.GetKey(KeyCode.RightShift);
+        DodgePressed = Input.GetMouseButtonDown(1);
+        DodgeHeld = Input.GetMouseButton(1);
 
         JumpPressed =
             Input.GetKeyDown(KeyCode.Space);
@@ -92,11 +89,8 @@ public class PlayerInputReader : MonoBehaviour
         AttackPressed =
             Input.GetMouseButtonDown(0);
 
-        GuardHeld =
-            Input.GetMouseButton(1);
-
-        GuardPressed =
-            Input.GetMouseButtonDown(1);
+        GuardHeld = Input.GetKey(KeyCode.E);
+        GuardPressed = Input.GetKeyDown(KeyCode.E);
 
 #endif
 
@@ -109,7 +103,8 @@ public class PlayerInputReader : MonoBehaviour
         MoveInput = Vector2.zero;
         LookInput = Vector2.zero;
 
-        SprintHeld = false;
+        DodgePressed = false;
+        DodgeHeld = false;
         JumpPressed = false;
 
         AttackPressed = false;
