@@ -19,7 +19,7 @@ MonoBehaviour:
   isEndless: 0
   timeLimit: 120
   targetScore: 1000
-  blueSlimeRate: 0
+  blueSlimeRate: 1
   spawnInterval: 1
   maxEnemies: 20
   increaseEnemyHP: 0

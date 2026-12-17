@@ -44,26 +44,17 @@ public class PlayerAnimation : MonoBehaviour
         if (!manager.IsPlaying)
             return;
 
-        float speed = player.CurrentSpeed;
-
-        float animationSpeed;
-
-        if (speed <= player.WalkSpeed)
+        // 既存の歩行用ブレンド範囲を維持する。
+        float animationSpeed = Mathf.InverseLerp(
+            0f, player.WalkSpeed, player.CurrentSpeed) * 0.5f;
+        if (player.IsDashing && player.DashSpeed <= player.WalkSpeed)
         {
-            animationSpeed = Mathf.InverseLerp(
-                0f,
-                player.WalkSpeed,
-                speed
-            ) * 0.5f;
+            animationSpeed = Mathf.InverseLerp(0f, player.DashSpeed, player.CurrentSpeed);
         }
-        else
+        else if (player.IsDashing && player.CurrentSpeed >= player.WalkSpeed)
         {
-            animationSpeed = 0.5f +
-                Mathf.InverseLerp(
-                    player.WalkSpeed,
-                    player.SprintSpeed,
-                    speed
-                ) * 0.5f;
+            animationSpeed = 0.5f + 0.5f * Mathf.InverseLerp(
+                player.WalkSpeed, player.DashSpeed, player.CurrentSpeed);
         }
 
         animator.SetFloat(

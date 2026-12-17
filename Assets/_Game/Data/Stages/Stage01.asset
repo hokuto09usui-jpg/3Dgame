@@ -20,8 +20,8 @@ MonoBehaviour:
   timeLimit: 120
   targetScore: 1000
   blueSlimeRate: 0
-  spawnInterval: 1.5
-  maxEnemies: 15
+  spawnInterval: 3
+  maxEnemies: 5
   increaseEnemyHP: 0
   hpIncreaseInterval: 20
   hpIncreaseRate: 0.1
